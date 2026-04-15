@@ -1,0 +1,1715 @@
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Hand Tracking - Elastic Strings</title>
+
+    <style>
+
+        * {
+
+            margin: 0;
+
+            padding: 0;
+
+            box-sizing: border-box;
+
+        }
+
+
+
+        body {
+
+            background: #0a0a1a;
+
+            overflow: hidden;
+
+            font-family: 'Segoe UI', system-ui, sans-serif;
+
+            color: white;
+
+        }
+
+
+
+        #container {
+
+            position: relative;
+
+            width: 100vw;
+
+            height: 100vh;
+
+        }
+
+
+
+        video {
+
+            position: absolute;
+
+            top: 0;
+
+            left: 0;
+
+            width: 100%;
+
+            height: 100%;
+
+            object-fit: cover;
+
+            transform: scaleX(-1);
+
+            z-index: 1;
+
+        }
+
+
+
+        #overlay {
+
+            position: absolute;
+
+            top: 0;
+
+            left: 0;
+
+            width: 100%;
+
+            height: 100%;
+
+            background: rgba(5, 5, 20, 0.75);
+
+            z-index: 2;
+
+        }
+
+
+
+        canvas {
+
+            position: absolute;
+
+            top: 0;
+
+            left: 0;
+
+            width: 100%;
+
+            height: 100%;
+
+            z-index: 3;
+
+        }
+
+
+
+        #ui {
+
+            position: absolute;
+
+            top: 20px;
+
+            left: 20px;
+
+            z-index: 10;
+
+            display: flex;
+
+            flex-direction: column;
+
+            gap: 12px;
+
+        }
+
+
+
+        .panel {
+
+            background: rgba(255, 255, 255, 0.08);
+
+            backdrop-filter: blur(20px);
+
+            border: 1px solid rgba(255, 255, 255, 0.12);
+
+            border-radius: 16px;
+
+            padding: 18px 22px;
+
+            min-width: 260px;
+
+        }
+
+
+
+        .panel h2 {
+
+            font-size: 15px;
+
+            font-weight: 700;
+
+            margin-bottom: 14px;
+
+            display: flex;
+
+            align-items: center;
+
+            gap: 8px;
+
+            letter-spacing: 0.5px;
+
+        }
+
+
+
+        .control-row {
+
+            display: flex;
+
+            align-items: center;
+
+            justify-content: space-between;
+
+            margin-bottom: 10px;
+
+        }
+
+
+
+        .control-row:last-child {
+
+            margin-bottom: 0;
+
+        }
+
+
+
+        .control-row label {
+
+            font-size: 13px;
+
+            color: rgba(255, 255, 255, 0.7);
+
+        }
+
+
+
+        .control-row .val {
+
+            font-size: 12px;
+
+            color: rgba(130, 170, 255, 0.9);
+
+            font-weight: 600;
+
+            min-width: 28px;
+
+            text-align: right;
+
+        }
+
+
+
+        input[type="range"] {
+
+            -webkit-appearance: none;
+
+            appearance: none;
+
+            width: 100px;
+
+            height: 4px;
+
+            background: rgba(255, 255, 255, 0.15);
+
+            border-radius: 2px;
+
+            outline: none;
+
+            margin: 0 10px;
+
+        }
+
+
+
+        input[type="range"]::-webkit-slider-thumb {
+
+            -webkit-appearance: none;
+
+            width: 16px;
+
+            height: 16px;
+
+            background: #6e8efb;
+
+            border-radius: 50%;
+
+            cursor: pointer;
+
+            box-shadow: 0 0 8px rgba(110, 142, 251, 0.5);
+
+        }
+
+
+
+        .mode-buttons {
+
+            display: grid;
+
+            grid-template-columns: 1fr 1fr;
+
+            gap: 6px;
+
+        }
+
+
+
+        .mode-btn {
+
+            background: rgba(255, 255, 255, 0.06);
+
+            border: 1px solid rgba(255, 255, 255, 0.1);
+
+            border-radius: 10px;
+
+            padding: 10px 8px;
+
+            color: rgba(255, 255, 255, 0.6);
+
+            font-size: 12px;
+
+            cursor: pointer;
+
+            transition: all 0.25s;
+
+            text-align: center;
+
+            font-weight: 500;
+
+        }
+
+
+
+        .mode-btn:hover {
+
+            background: rgba(255, 255, 255, 0.1);
+
+            color: white;
+
+        }
+
+
+
+        .mode-btn.active {
+
+            background: rgba(110, 142, 251, 0.25);
+
+            border-color: rgba(110, 142, 251, 0.5);
+
+            color: white;
+
+            box-shadow: 0 0 20px rgba(110, 142, 251, 0.15);
+
+        }
+
+
+
+        #status-bar {
+
+            position: absolute;
+
+            bottom: 20px;
+
+            left: 50%;
+
+            transform: translateX(-50%);
+
+            z-index: 10;
+
+            background: rgba(255, 255, 255, 0.08);
+
+            backdrop-filter: blur(20px);
+
+            border: 1px solid rgba(255, 255, 255, 0.1);
+
+            border-radius: 30px;
+
+            padding: 10px 24px;
+
+            font-size: 13px;
+
+            color: rgba(255, 255, 255, 0.7);
+
+            display: flex;
+
+            align-items: center;
+
+            gap: 10px;
+
+        }
+
+
+
+        .status-dot {
+
+            width: 8px;
+
+            height: 8px;
+
+            border-radius: 50%;
+
+            background: #f44;
+
+            transition: background 0.3s;
+
+        }
+
+
+
+        .status-dot.active {
+
+            background: #4f8;
+
+            box-shadow: 0 0 10px rgba(68, 255, 136, 0.5);
+
+            animation: pulse 2s infinite;
+
+        }
+
+
+
+        @keyframes pulse {
+
+            0%, 100% { opacity: 1; }
+
+            50% { opacity: 0.5; }
+
+        }
+
+
+
+        #loading-screen {
+
+            position: absolute;
+
+            top: 0;
+
+            left: 0;
+
+            width: 100%;
+
+            height: 100%;
+
+            background: #0a0a1a;
+
+            z-index: 100;
+
+            display: flex;
+
+            flex-direction: column;
+
+            align-items: center;
+
+            justify-content: center;
+
+            transition: opacity 0.8s, visibility 0.8s;
+
+        }
+
+
+
+        #loading-screen.hidden {
+
+            opacity: 0;
+
+            visibility: hidden;
+
+        }
+
+
+
+        .loader-ring {
+
+            width: 60px;
+
+            height: 60px;
+
+            border: 3px solid rgba(110, 142, 251, 0.15);
+
+            border-top-color: #6e8efb;
+
+            border-radius: 50%;
+
+            animation: spin 1s linear infinite;
+
+            margin-bottom: 24px;
+
+        }
+
+
+
+        @keyframes spin {
+
+            to { transform: rotate(360deg); }
+
+        }
+
+
+
+        #loading-screen p {
+
+            color: rgba(255, 255, 255, 0.5);
+
+            font-size: 14px;
+
+        }
+
+
+
+        #loading-screen .subtitle {
+
+            color: rgba(255, 255, 255, 0.3);
+
+            font-size: 12px;
+
+            margin-top: 8px;
+
+        }
+
+
+
+        #distance-display {
+
+            position: absolute;
+
+            top: 50%;
+
+            left: 50%;
+
+            transform: translate(-50%, -50%);
+
+            z-index: 5;
+
+            font-size: 60px;
+
+            font-weight: 800;
+
+            color: rgba(255, 255, 255, 0.06);
+
+            pointer-events: none;
+
+            transition: color 0.3s;
+
+        }
+
+
+
+        .instructions {
+
+            position: absolute;
+
+            top: 50%;
+
+            left: 50%;
+
+            transform: translate(-50%, -50%);
+
+            z-index: 6;
+
+            text-align: center;
+
+            pointer-events: none;
+
+            transition: opacity 0.5s;
+
+        }
+
+
+
+        .instructions h3 {
+
+            font-size: 22px;
+
+            font-weight: 600;
+
+            margin-bottom: 8px;
+
+            opacity: 0.9;
+
+        }
+
+
+
+        .instructions p {
+
+            font-size: 14px;
+
+            color: rgba(255, 255, 255, 0.5);
+
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+
+
+<div id="container">
+
+    <video id="video" autoplay playsinline muted></video>
+
+    <div id="overlay"></div>
+
+    <canvas id="canvas"></canvas>
+
+
+
+    <div id="distance-display"></div>
+
+    
+
+    <div class="instructions" id="instructions">
+
+        <h3>🖐️ Show Both Hands</h3>
+
+        <p>Move your hands together and apart to interact</p>
+
+    </div>
+
+
+
+    <div id="ui">
+
+        <div class="panel">
+
+            <h2>✨ Effect Mode</h2>
+
+            <div class="mode-buttons">
+
+                <button class="mode-btn active" data-mode="elastic">🎸 Elastic</button>
+
+                <button class="mode-btn" data-mode="lightning">⚡ Lightning</button>
+
+                <button class="mode-btn" data-mode="particles">✦ Particles</button>
+
+                <button class="mode-btn" data-mode="web">🕸️ Web</button>
+
+                <button class="mode-btn" data-mode="fire">🔥 Fire</button>
+
+                <button class="mode-btn" data-mode="dna">🧬 DNA</button>
+
+            </div>
+
+        </div>
+
+
+
+        <div class="panel">
+
+            <h2>⚙️ Controls</h2>
+
+            <div class="control-row">
+
+                <label>Strings</label>
+
+                <input type="range" id="strCount" min="1" max="25" value="7">
+
+                <span class="val" id="strCountVal">7</span>
+
+            </div>
+
+            <div class="control-row">
+
+                <label>Tension</label>
+
+                <input type="range" id="tension" min="0" max="100" value="60">
+
+                <span class="val" id="tensionVal">60</span>
+
+            </div>
+
+            <div class="control-row">
+
+                <label>Glow</label>
+
+                <input type="range" id="glow" min="0" max="100" value="50">
+
+                <span class="val" id="glowVal">50</span>
+
+            </div>
+
+            <div class="control-row">
+
+                <label>Camera</label>
+
+                <input type="range" id="camOpacity" min="0" max="100" value="25">
+
+                <span class="val" id="camOpacityVal">25</span>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+
+    <div id="status-bar">
+
+        <div class="status-dot" id="statusDot"></div>
+
+        <span id="statusText">Initializing camera…</span>
+
+    </div>
+
+</div>
+
+
+
+<div id="loading-screen">
+
+    <div class="loader-ring"></div>
+
+    <p>Loading Hand Tracking</p>
+
+    <p class="subtitle">Powered by MediaPipe</p>
+
+</div>
+
+
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1675466862/camera_utils.min.js"></script>
+
+
+
+<script>
+
+// ===================== SETUP =====================
+
+const video = document.getElementById('video');
+
+const canvas = document.getElementById('canvas');
+
+const ctx = canvas.getContext('2d');
+
+const overlayEl = document.getElementById('overlay');
+
+const loadingScreen = document.getElementById('loading-screen');
+
+const statusDot = document.getElementById('statusDot');
+
+const statusText = document.getElementById('statusText');
+
+const distDisplay = document.getElementById('distance-display');
+
+const instructionsEl = document.getElementById('instructions');
+
+
+
+let W, H;
+
+function resize() {
+
+    W = canvas.width = window.innerWidth;
+
+    H = canvas.height = window.innerHeight;
+
+}
+
+resize();
+
+window.addEventListener('resize', resize);
+
+
+
+// ===================== STATE =====================
+
+let currentMode = 'elastic';
+
+let strCount = 7;
+
+let tension = 0.6;
+
+let glowAmount = 0.5;
+
+let camOpacity = 0.25;
+
+
+
+let trackedHands = [];
+
+let prevHands = [];
+
+let smoothHands = [];
+
+let particles = [];
+
+let time = 0;
+
+
+
+// ===================== UI WIRING =====================
+
+document.querySelectorAll('.mode-btn').forEach(btn => {
+
+    btn.addEventListener('click', () => {
+
+        document.querySelector('.mode-btn.active')?.classList.remove('active');
+
+        btn.classList.add('active');
+
+        currentMode = btn.dataset.mode;
+
+        particles = [];
+
+    });
+
+});
+
+
+
+function wireSlider(id, valId, cb) {
+
+    const el = document.getElementById(id);
+
+    const valEl = document.getElementById(valId);
+
+    el.addEventListener('input', () => {
+
+        valEl.textContent = el.value;
+
+        cb(parseFloat(el.value));
+
+    });
+
+}
+
+wireSlider('strCount', 'strCountVal', v => strCount = v);
+
+wireSlider('tension', 'tensionVal', v => tension = v / 100);
+
+wireSlider('glow', 'glowVal', v => glowAmount = v / 100);
+
+wireSlider('camOpacity', 'camOpacityVal', v => {
+
+    camOpacity = v / 100;
+
+    overlayEl.style.background = `rgba(5,5,20,${1 - camOpacity})`;
+
+});
+
+
+
+// ===================== HAND TRACKING =====================
+
+const hands = new Hands({
+
+    locateFile: file => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${file}`
+
+});
+
+
+
+hands.setOptions({
+
+    maxNumHands: 2,
+
+    modelComplexity: 1,
+
+    minDetectionConfidence: 0.65,
+
+    minTrackingConfidence: 0.55
+
+});
+
+
+
+hands.onResults(results => {
+
+    trackedHands = (results.multiHandLandmarks || []).map(landmarks =>
+
+        landmarks.map(lm => ({
+
+            x: (1 - lm.x) * W,
+
+            y: lm.y * H,
+
+            z: lm.z
+
+        }))
+
+    );
+
+
+
+    if (trackedHands.length > 0) {
+
+        statusDot.classList.add('active');
+
+        statusText.textContent = `Tracking ${trackedHands.length} hand${trackedHands.length > 1 ? 's' : ''}`;
+
+        instructionsEl.style.opacity = '0';
+
+    } else {
+
+        statusDot.classList.remove('active');
+
+        statusText.textContent = 'Show your hands to the camera';
+
+        instructionsEl.style.opacity = '1';
+
+    }
+
+});
+
+
+
+async function startCamera() {
+
+    const cam = new Camera(video, {
+
+        onFrame: async () => {
+
+            await hands.send({ image: video });
+
+        },
+
+        width: 1280,
+
+        height: 720
+
+    });
+
+    await cam.start();
+
+    loadingScreen.classList.add('hidden');
+
+}
+
+
+
+startCamera().catch(err => {
+
+    statusText.textContent = 'Camera error: ' + err.message;
+
+    loadingScreen.classList.add('hidden');
+
+});
+
+
+
+// ===================== SMOOTHING =====================
+
+function smoothLandmarks() {
+
+    const alpha = 0.45;
+
+    if (smoothHands.length !== trackedHands.length) {
+
+        smoothHands = trackedHands.map(h => h.map(p => ({ ...p })));
+
+        return;
+
+    }
+
+    for (let i = 0; i < trackedHands.length; i++) {
+
+        for (let j = 0; j < trackedHands[i].length; j++) {
+
+            smoothHands[i][j].x += (trackedHands[i][j].x - smoothHands[i][j].x) * alpha;
+
+            smoothHands[i][j].y += (trackedHands[i][j].y - smoothHands[i][j].y) * alpha;
+
+            smoothHands[i][j].z += (trackedHands[i][j].z - smoothHands[i][j].z) * alpha;
+
+        }
+
+    }
+
+}
+
+
+
+// ===================== HELPERS =====================
+
+function getCenter(hand) {
+
+    const w = hand[0], m = hand[9];
+
+    return { x: (w.x + m.x) / 2, y: (w.y + m.y) / 2 };
+
+}
+
+
+
+function getPalm(hand) {
+
+    return hand[9];
+
+}
+
+
+
+function getFingerTips(hand) {
+
+    return [hand[4], hand[8], hand[12], hand[16], hand[20]];
+
+}
+
+
+
+function dist(a, b) {
+
+    return Math.hypot(a.x - b.x, a.y - b.y);
+
+}
+
+
+
+function lerp(a, b, t) {
+
+    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+
+}
+
+
+
+// ===================== DRAWING =====================
+
+function drawHand(hand, hue) {
+
+    const connections = [
+
+        [0,1],[1,2],[2,3],[3,4],
+
+        [0,5],[5,6],[6,7],[7,8],
+
+        [0,9],[9,10],[10,11],[11,12],
+
+        [0,13],[13,14],[14,15],[15,16],
+
+        [0,17],[17,18],[18,19],[19,20],
+
+        [5,9],[9,13],[13,17]
+
+    ];
+
+
+
+    ctx.lineWidth = 2;
+
+    ctx.strokeStyle = `hsla(${hue}, 60%, 70%, 0.35)`;
+
+    connections.forEach(([a, b]) => {
+
+        ctx.beginPath();
+
+        ctx.moveTo(hand[a].x, hand[a].y);
+
+        ctx.lineTo(hand[b].x, hand[b].y);
+
+        ctx.stroke();
+
+    });
+
+
+
+    hand.forEach((p, i) => {
+
+        const isTip = [4, 8, 12, 16, 20].includes(i);
+
+        const r = isTip ? 6 : 3;
+
+        ctx.beginPath();
+
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+
+        ctx.fillStyle = isTip
+
+            ? `hsla(${hue}, 80%, 75%, 0.9)`
+
+            : `hsla(${hue}, 40%, 60%, 0.5)`;
+
+        ctx.fill();
+
+
+
+        if (isTip && glowAmount > 0.2) {
+
+            ctx.beginPath();
+
+            ctx.arc(p.x, p.y, r + 8 * glowAmount, 0, Math.PI * 2);
+
+            ctx.fillStyle = `hsla(${hue}, 80%, 70%, ${0.15 * glowAmount})`;
+
+            ctx.fill();
+
+        }
+
+    });
+
+}
+
+
+
+// ===================== EFFECTS =====================
+
+function drawElastic(h1, h2) {
+
+    const c1 = getCenter(h1);
+
+    const c2 = getCenter(h2);
+
+    const d = dist(c1, c2);
+
+    const sag = d * (1 - tension) * 0.35;
+
+
+
+    for (let i = 0; i < strCount; i++) {
+
+        const spread = (i - (strCount - 1) / 2) * 12;
+
+        const hue = (i / strCount) * 280 + time * 30;
+
+
+
+        ctx.beginPath();
+
+        const segments = 60;
+
+        for (let j = 0; j <= segments; j++) {
+
+            const t = j / segments;
+
+            const base = lerp(c1, c2, t);
+
+            const perpX = -(c2.y - c1.y) / (d || 1);
+
+            const perpY = (c2.x - c1.x) / (d || 1);
+
+            const sagAmt = Math.sin(t * Math.PI) * sag;
+
+            const wave = Math.sin(t * Math.PI * 4 + time * 3 + i) * (5 + d * 0.02);
+
+            const ox = perpX * (spread + sagAmt) + perpX * wave;
+
+            const oy = perpY * (spread + sagAmt) + perpY * wave;
+
+
+
+            if (j === 0) ctx.moveTo(base.x + ox, base.y + oy);
+
+            else ctx.lineTo(base.x + ox, base.y + oy);
+
+        }
+
+        ctx.strokeStyle = `hsla(${hue}, 75%, 65%, 0.8)`;
+
+        ctx.lineWidth = 2.5;
+
+        ctx.stroke();
+
+
+
+        if (glowAmount > 0) {
+
+            ctx.strokeStyle = `hsla(${hue}, 75%, 75%, ${0.2 * glowAmount})`;
+
+            ctx.lineWidth = 8 * glowAmount;
+
+            ctx.stroke();
+
+        }
+
+    }
+
+}
+
+
+
+function drawLightning(h1, h2) {
+
+    const c1 = getCenter(h1);
+
+    const c2 = getCenter(h2);
+
+    const d = dist(c1, c2);
+
+
+
+    for (let i = 0; i < strCount; i++) {
+
+        ctx.beginPath();
+
+        ctx.moveTo(c1.x, c1.y);
+
+        const segs = 20;
+
+        for (let j = 1; j <= segs; j++) {
+
+            const t = j / segs;
+
+            const base = lerp(c1, c2, t);
+
+            const jitter = (1 - tension) * 50;
+
+            const ox = (Math.random() - 0.5) * jitter;
+
+            const oy = (Math.random() - 0.5) * jitter;
+
+            ctx.lineTo(base.x + ox, base.y + oy);
+
+        }
+
+        ctx.lineTo(c2.x, c2.y);
+
+
+
+        const alpha = 0.3 + Math.random() * 0.7;
+
+        ctx.strokeStyle = `rgba(150,180,255,${alpha})`;
+
+        ctx.lineWidth = 1.5 + Math.random() * 2;
+
+        ctx.stroke();
+
+
+
+        if (glowAmount > 0) {
+
+            ctx.strokeStyle = `rgba(180,200,255,${0.08 * glowAmount})`;
+
+            ctx.lineWidth = 12 * glowAmount;
+
+            ctx.stroke();
+
+        }
+
+    }
+
+
+
+    // Core flash
+
+    if (d < 150) {
+
+        const grad = ctx.createRadialGradient(
+
+            (c1.x + c2.x) / 2, (c1.y + c2.y) / 2, 0,
+
+            (c1.x + c2.x) / 2, (c1.y + c2.y) / 2, d
+
+        );
+
+        grad.addColorStop(0, `rgba(200,220,255,${0.15 * (1 - d / 150)})`);
+
+        grad.addColorStop(1, 'transparent');
+
+        ctx.fillStyle = grad;
+
+        ctx.fillRect(0, 0, W, H);
+
+    }
+
+}
+
+
+
+function drawParticles(h1, h2) {
+
+    const c1 = getCenter(h1);
+
+    const c2 = getCenter(h2);
+
+    const d = dist(c1, c2);
+
+
+
+    // Emit
+
+    const emitCount = Math.min(strCount, 15);
+
+    for (let i = 0; i < emitCount; i++) {
+
+        const startHand = Math.random() > 0.5 ? c1 : c2;
+
+        const targetHand = startHand === c1 ? c2 : c1;
+
+        particles.push({
+
+            x: startHand.x + (Math.random() - 0.5) * 30,
+
+            y: startHand.y + (Math.random() - 0.5) * 30,
+
+            vx: (targetHand.x - startHand.x) * (0.01 + Math.random() * 0.02),
+
+            vy: (targetHand.y - startHand.y) * (0.01 + Math.random() * 0.02),
+
+            life: 1,
+
+            hue: Math.random() * 360,
+
+            size: 1.5 + Math.random() * 3
+
+        });
+
+    }
+
+
+
+    particles.forEach(p => {
+
+        p.x += p.vx;
+
+        p.y += p.vy;
+
+        p.vy += 0.1 * (1 - tension);
+
+        p.life -= 0.015;
+
+    });
+
+    particles = particles.filter(p => p.life > 0);
+
+
+
+    particles.forEach(p => {
+
+        ctx.beginPath();
+
+        ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+
+        ctx.fillStyle = `hsla(${p.hue}, 80%, 65%, ${p.life * 0.8})`;
+
+        ctx.fill();
+
+
+
+        if (glowAmount > 0.3) {
+
+            ctx.beginPath();
+
+            ctx.arc(p.x, p.y, p.size * p.life * 3, 0, Math.PI * 2);
+
+            ctx.fillStyle = `hsla(${p.hue}, 80%, 70%, ${p.life * 0.1 * glowAmount})`;
+
+            ctx.fill();
+
+        }
+
+    });
+
+}
+
+
+
+function drawWebEffect(h1, h2) {
+
+    const tips1 = getFingerTips(h1);
+
+    const tips2 = getFingerTips(h2);
+
+
+
+    // Intra-hand webs
+
+    [tips1, tips2].forEach((tips, hi) => {
+
+        const hue = hi === 0 ? 200 : 320;
+
+        for (let i = 0; i < tips.length; i++) {
+
+            for (let j = i + 1; j < tips.length; j++) {
+
+                ctx.beginPath();
+
+                ctx.moveTo(tips[i].x, tips[i].y);
+
+                ctx.lineTo(tips[j].x, tips[j].y);
+
+                ctx.strokeStyle = `hsla(${hue}, 50%, 60%, 0.25)`;
+
+                ctx.lineWidth = 1;
+
+                ctx.stroke();
+
+            }
+
+        }
+
+    });
+
+
+
+    // Cross-hand connections
+
+    for (let i = 0; i < tips1.length; i++) {
+
+        for (let j = 0; j < tips2.length; j++) {
+
+            const d = dist(tips1[i], tips2[j]);
+
+            const alpha = Math.max(0, 1 - d / (W * 0.5));
+
+            if (alpha <= 0) continue;
+
+
+
+            ctx.beginPath();
+
+            const mid = lerp(tips1[i], tips2[j], 0.5);
+
+            mid.y += Math.sin(time * 2 + i + j) * 15 * (1 - tension);
+
+            ctx.moveTo(tips1[i].x, tips1[i].y);
+
+            ctx.quadraticCurveTo(mid.x, mid.y, tips2[j].x, tips2[j].y);
+
+            const hue = ((i + j) / 10) * 360 + time * 20;
+
+            ctx.strokeStyle = `hsla(${hue}, 70%, 65%, ${alpha * 0.6})`;
+
+            ctx.lineWidth = 1.5;
+
+            ctx.stroke();
+
+
+
+            if (glowAmount > 0.3) {
+
+                ctx.strokeStyle = `hsla(${hue}, 70%, 75%, ${alpha * 0.1 * glowAmount})`;
+
+                ctx.lineWidth = 6;
+
+                ctx.stroke();
+
+            }
+
+        }
+
+    }
+
+}
+
+
+
+function drawFire(h1, h2) {
+
+    const c1 = getCenter(h1);
+
+    const c2 = getCenter(h2);
+
+    const d = dist(c1, c2);
+
+    const mid = lerp(c1, c2, 0.5);
+
+
+
+    for (let i = 0; i < strCount * 3; i++) {
+
+        const t = Math.random();
+
+        const base = lerp(c1, c2, t);
+
+        const spread = (1 - tension) * 40;
+
+        particles.push({
+
+            x: base.x + (Math.random() - 0.5) * spread,
+
+            y: base.y + (Math.random() - 0.5) * spread,
+
+            vx: (Math.random() - 0.5) * 2,
+
+            vy: -2 - Math.random() * 4,
+
+            life: 0.5 + Math.random() * 0.5,
+
+            hue: 10 + Math.random() * 40,
+
+            size: 3 + Math.random() * 5
+
+        });
+
+    }
+
+
+
+    particles.forEach(p => {
+
+        p.x += p.vx;
+
+        p.y += p.vy;
+
+        p.life -= 0.025;
+
+        p.size *= 0.97;
+
+    });
+
+    particles = particles.filter(p => p.life > 0);
+
+
+
+    particles.forEach(p => {
+
+        const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * p.life);
+
+        grad.addColorStop(0, `hsla(${p.hue}, 100%, 60%, ${p.life * 0.9})`);
+
+        grad.addColorStop(0.5, `hsla(${p.hue + 10}, 90%, 50%, ${p.life * 0.5})`);
+
+        grad.addColorStop(1, `hsla(${p.hue + 20}, 80%, 30%, 0)`);
+
+        ctx.beginPath();
+
+        ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+
+        ctx.fillStyle = grad;
+
+        ctx.fill();
+
+    });
+
+
+
+    // Core glow
+
+    const coreGrad = ctx.createRadialGradient(mid.x, mid.y, 0, mid.x, mid.y, d * 0.4);
+
+    coreGrad.addColorStop(0, `rgba(255, 150, 50, ${0.08 * glowAmount})`);
+
+    coreGrad.addColorStop(1, 'transparent');
+
+    ctx.fillStyle = coreGrad;
+
+    ctx.fillRect(0, 0, W, H);
+
+}
+
+
+
+function drawDNA(h1, h2) {
+
+    const c1 = getCenter(h1);
+
+    const c2 = getCenter(h2);
+
+    const d = dist(c1, c2);
+
+    const segments = 80;
+
+
+
+    for (let strand = 0; strand < 2; strand++) {
+
+        ctx.beginPath();
+
+        for (let i = 0; i <= segments; i++) {
+
+            const t = i / segments;
+
+            const base = lerp(c1, c2, t);
+
+
+
+            const perpX = -(c2.y - c1.y) / (d || 1);
+
+            const perpY = (c2.x - c1.x) / (d || 1);
+
+
+
+            const twist = Math.sin(t * Math.PI * strCount + time * 2 + strand * Math.PI) * 25;
+
+            const ox = perpX * twist;
+
+            const oy = perpY * twist;
+
+
+
+            if (i === 0) ctx.moveTo(base.x + ox, base.y + oy);
+
+            else ctx.lineTo(base.x + ox, base.y + oy);
+
+        }
+
+        const hue = strand === 0 ? 200 : 330;
+
+        ctx.strokeStyle = `hsla(${hue}, 70%, 65%, 0.8)`;
+
+        ctx.lineWidth = 3;
+
+        ctx.stroke();
+
+
+
+        if (glowAmount > 0) {
+
+            ctx.strokeStyle = `hsla(${hue}, 70%, 75%, ${0.15 * glowAmount})`;
+
+            ctx.lineWidth = 10 * glowAmount;
+
+            ctx.stroke();
+
+        }
+
+    }
+
+
+
+    // Rungs
+
+    const rungCount = strCount * 2;
+
+    for (let i = 0; i < rungCount; i++) {
+
+        const t = i / rungCount;
+
+        const base = lerp(c1, c2, t);
+
+        const perpX = -(c2.y - c1.y) / (d || 1);
+
+        const perpY = (c2.x - c1.x) / (d || 1);
+
+
+
+        const twist = Math.sin(t * Math.PI * strCount + time * 2) * 25;
+
+
+
+        ctx.beginPath();
+
+        ctx.moveTo(base.x + perpX * twist, base.y + perpY * twist);
+
+        ctx.lineTo(base.x - perpX * twist, base.y - perpY * twist);
+
+        ctx.strokeStyle = `hsla(${t * 360}, 50%, 70%, 0.4)`;
+
+        ctx.lineWidth = 2;
+
+        ctx.stroke();
+
+    }
+
+}
+
+
+
+// ===================== MAIN LOOP =====================
+
+function animate() {
+
+    requestAnimationFrame(animate);
+
+    time += 0.016;
+
+
+
+    ctx.clearRect(0, 0, W, H);
+
+
+
+    smoothLandmarks();
+
+
+
+    const h = smoothHands;
+
+
+
+    // Draw hands
+
+    if (h.length >= 1) drawHand(h[0], 210);
+
+    if (h.length >= 2) drawHand(h[1], 330);
+
+
+
+    // Draw effects between two hands
+
+    if (h.length >= 2) {
+
+        const d = dist(getCenter(h[0]), getCenter(h[1]));
+
+        distDisplay.textContent = Math.round(d);
+
+        distDisplay.style.color = `rgba(255,255,255,${Math.min(0.08, 0.04 + (1 - d / W) * 0.04)})`;
+
+
+
+        switch (currentMode) {
+
+            case 'elastic': drawElastic(h[0], h[1]); break;
+
+            case 'lightning': drawLightning(h[0], h[1]); break;
+
+            case 'particles': drawParticles(h[0], h[1]); break;
+
+            case 'web': drawWebEffect(h[0], h[1]); break;
+
+            case 'fire': drawFire(h[0], h[1]); break;
+
+            case 'dna': drawDNA(h[0], h[1]); break;
+
+        }
+
+    } else {
+
+        distDisplay.textContent = '';
+
+        // Clean up particles when not tracking
+
+        if (currentMode !== 'particles' && currentMode !== 'fire') {
+
+            particles = [];
+
+        }
+
+    }
+
+
+
+    // Single hand aura
+
+    if (h.length === 1) {
+
+        const c = getCenter(h[0]);
+
+        const grad = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, 120);
+
+        grad.addColorStop(0, `rgba(110, 142, 251, ${0.15 * glowAmount})`);
+
+        grad.addColorStop(1, 'transparent');
+
+        ctx.fillStyle = grad;
+
+        ctx.beginPath();
+
+        ctx.arc(c.x, c.y, 120, 0, Math.PI * 2);
+
+        ctx.fill();
+
+    }
+
+}
+
+
+
+animate();
+
+</script>
+
+</body>
+
+</html>
